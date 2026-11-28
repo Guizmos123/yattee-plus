@@ -3,6 +3,8 @@
 import os
 import sys
 
+import pytest
+
 # Add project root to path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
@@ -992,6 +994,7 @@ class TestInvidiousToPlaylistListItem:
 # =============================================================================
 
 
+@pytest.mark.usefixtures("test_db", "test_settings")
 class TestInvidiousToVideoResponseCaptions:
     """Tests for caption processing in invidious_to_video_response function."""
 

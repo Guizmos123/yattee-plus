@@ -4,6 +4,7 @@ import asyncio
 import copy
 import socket
 import sqlite3
+from contextlib import closing, contextmanager
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -345,8 +346,28 @@ async def test_observation_failure_does_not_invalidate_channel_sync(test_db):
         assert conn.execute("SELECT title FROM cached_videos").fetchone()[0] == "Historical title"
 
 
+@pytest.fixture
+def sqlite_cleanup_clock(monkeypatch):
+    """Keep SQLite's cleanup clock aligned with the Python clock used for inserts."""
+    get_connection = feed_repository.get_connection
+    with closing(sqlite3.connect(":memory:")) as clock_db:
+        def sql_datetime(*args):
+            values = tuple(Clock.value.isoformat() if value == "now" else value for value in args)
+            placeholders = ", ".join("?" for _ in values)
+            return clock_db.execute(f"SELECT datetime({placeholders})", values).fetchone()[0]
+
+        @contextmanager
+        def timed_connection():
+            with get_connection() as conn:
+                conn.create_function("datetime", -1, sql_datetime)
+                yield conn
+
+        monkeypatch.setattr(feed_repository, "get_connection", timed_connection)
+        yield
+
+
 @pytest.mark.asyncio
-async def test_loop_collects_and_cleans_without_running_legacy_enrichment(test_db, monkeypatch):
+async def test_loop_collects_and_cleans_without_running_legacy_enrichment(test_db, monkeypatch, sqlite_cleanup_clock):
     events = []
 
     async def sync():
