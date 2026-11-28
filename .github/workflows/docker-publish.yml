@@ -11,6 +11,11 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Verify release reference and version
+        run: |
+          test "$GITHUB_REF" = "refs/tags/v1.0.11-plus.1"
+          test "$(cat VERSION)" = "1.0.11-plus.1"
+
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
 
@@ -21,16 +26,16 @@ jobs:
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          password: ${{ secrets.DOCKERHUB_TOKEN || secrets.DOCKERHUB_SECRET }}
 
       - name: Extract metadata (tags, labels)
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: yattee/yattee-server
+          images: guizmos/yattee-plus
+          flavor: latest=false
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
-            type=semver,pattern={{version}}
+            type=raw,value=1.0.11-plus.1
 
       - name: Build and push
         uses: docker/build-push-action@v6
