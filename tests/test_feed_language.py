@@ -418,6 +418,7 @@ def test_feed_without_lang_is_exact_legacy_response_without_metadata_read(feed_c
                 "videoThumbnails": [{"url": "https://i.ytimg.com/thumbnail.jpg", "quality": "high"}],
                 "extractor": "youtube",
                 "videoUrl": "https://example.com/video",
+                "isShort": False,
             }
         ],
         "total": 1,

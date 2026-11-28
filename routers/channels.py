@@ -215,6 +215,14 @@ async def get_channel_videos_endpoint(
     lang: Optional[Literal["original", "fr", "en"]] = Query(None),
 ):
     """Get channel videos (Invidious-compatible)."""
+
+    # The Videos tab never lists shorts (they have their own tab) — tag every item
+    # so clients can rely on `isShort` whatever the source.
+    def _tag(items):
+        for item in items:
+            item.isShort = False
+        return items
+
     # Convert continuation to page number for yt-dlp (which uses page-based pagination)
     # For Invidious proxy, pass continuation token directly
     page = int(continuation) if continuation and continuation.isdigit() else 1
@@ -227,10 +235,12 @@ async def get_channel_videos_endpoint(
             options = {"language": language} if language else {}
             data = await innertube.get_channel_videos(channel_id, continuation, **options)
             if data and data.get("videos"):
-                video_items = [
-                    invidious_to_video_list_item(v)
-                    for v in _apply_stored_list_metadata(data["videos"], lang, provider_language=language)
-                ]
+                video_items = _tag(
+                    [
+                        invidious_to_video_list_item(v)
+                        for v in _apply_stored_list_metadata(data["videos"], lang, provider_language=language)
+                    ]
+                )
                 return ChannelVideosResponse(videos=video_items, continuation=data.get("continuation"))
         except innertube.InnerTubeError as e:
             logger.debug(f"[Channels] InnerTube channel videos error for {channel_id}: {e}")
@@ -241,10 +251,12 @@ async def get_channel_videos_endpoint(
                 data = await invidious_proxy.get_channel_videos(channel_id, continuation)
                 if data and "videos" in data:
                     invidious_base = invidious_proxy.get_base_url()
-                    video_items = [
-                        invidious_to_video_list_item(v, invidious_base)
-                        for v in _apply_stored_list_metadata(data["videos"], lang)
-                    ]
+                    video_items = _tag(
+                        [
+                            invidious_to_video_list_item(v, invidious_base)
+                            for v in _apply_stored_list_metadata(data["videos"], lang)
+                        ]
+                    )
                     return ChannelVideosResponse(videos=video_items, continuation=data.get("continuation"))
             except invidious_proxy.InvidiousProxyError:
                 pass
@@ -252,9 +264,11 @@ async def get_channel_videos_endpoint(
         # Fall back to yt-dlp for YouTube
         try:
             videos = await get_channel_videos(channel_id, page)
-            video_items = [
-                ytdlp_to_video_list_item(video) for video in _apply_stored_list_metadata(videos, lang, id_field="id")
-            ]
+            video_items = _tag(
+                [
+                    ytdlp_to_video_list_item(video) for video in _apply_stored_list_metadata(videos, lang, id_field="id")
+                ]
+            )
             continuation = str(page + 1) if video_items else None
             return ChannelVideosResponse(videos=video_items, continuation=continuation)
         except ValueError as e:

@@ -48,6 +48,7 @@ class FeedVideoResponse(BaseModel):
     extractor: str
     videoUrl: Optional[str]
     description: Optional[str] = Field(default=None, exclude_if=lambda value: value is None)
+    isShort: Optional[bool] = None
 
 
 # =============================================================================
@@ -256,6 +257,8 @@ async def post_feed(
                 extractor=v["site"],
                 videoUrl=v["video_url"],
                 description=texts.get("description"),
+                # YouTube feeds come from the channel Videos tab, which never lists shorts.
+                isShort=False if v["site"] == "youtube" else None,
             )
         )
 
